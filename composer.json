@@ -5,10 +5,36 @@
     "description": "The skeleton application for the Laravel framework.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
+    "repositories": [
+        {
+            "type": "package",
+            "package": {
+                "name": "phonepe/pg-php-sdk-v2",
+                "version": "2.0.0",
+                "dist": {
+                    "url": "https://phonepe.mycloudrepo.io/public/repositories/phonepe-pg-php-sdk/v2-sdk.zip",
+                    "type": "zip"
+                },
+                "autoload": {
+                    "classmap": ["/"]
+                }
+            }
+        }
+    ],
     "require": {
         "php": "^8.2",
+        "ext-json": "*",
+        "ext-openssl": "*",
+        "cashfree/cashfree-pg-sdk-php": "5.0.3",
+        "giggsey/libphonenumber-for-php": "^8.13",
+        "guzzlehttp/guzzle": "^7.0.1",
         "laravel/framework": "^12.0",
-        "laravel/tinker": "^2.10.1"
+        "laravel/sanctum": "^4.0",
+        "laravel/tinker": "^2.10.1",
+        "netresearch/jsonmapper": "^6.0",
+        "phonepe/pg-php-sdk-v2": "^2.0",
+        "razorpay/razorpay": "2.9",
+        "stripe/stripe-php": "^13.7"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
