@@ -4,19 +4,16 @@ namespace App\Services\Payment;
 
 use App\Http\Controllers\Payment\PaymentController;
 use App\Http\Controllers\Utils\ApiController;
-use App\Models\GlobalSetting;
 use App\Models\Pricing\OfferPackage;
 use App\Models\Pricing\SubPlan;
 use App\Models\Pricing\Template;
 use App\Models\PromoCode;
 use App\Models\PurchaseHistory;
-use App\Models\Subscription;
 use App\Models\TransactionLog;
 use App\Models\UserData;
 use App\Services\PaymentGateway;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class PaymentPricingService
 {
@@ -44,7 +41,7 @@ class PaymentPricingService
         $isUpgrade = false;
         $nextMandateAmount = 0;
 
-        /** @var Subscription|OfferPackage|SubPlan|null $planData */
+        /** @var OfferPackage|SubPlan|null $planData */
         $planData = null;
 
         $cheapRate = false;
@@ -65,61 +62,37 @@ class PaymentPricingService
             if (!$paymentGateway) return ApiController::sendFailed(request: $request, msg: 'Gateway Error', showDecoded: true);
         } else {
 
-            if (is_numeric($assetDetails)) {
-                $res = Subscription::whereId($assetDetails)->whereStatus(1)->first();
-                if (!$res) return ApiController::sendFailed(request: $request, msg: 'Sub Error', showDecoded: true);
-                $description = $res->package_name;
-                if ($isInr) $amount = $res->price;
-                else $amount = $res->price_dollar;
-                $payMode = 'old_sub';
-                $validity = $res->validity;
-                $subId = $isInr ? $res->sub_id : $res->stripe_sub_id;
-                $isMeta = $res->is_meta == 1;
-                $trial_days = $res->trial_days;
-                $planData = $res;
+            $initType = 'offer_sub';
+            $newPayMode = 'offer_sub';
+            $newPlan = OfferPackage::with('plan')->where('string_id', $assetDetails)->first();
 
-                $paymentGateway = self::getAppAlternativeGateway($from);
-                if (!$paymentGateway) {
-                    $paymentGateway = PaymentGateway::initByType("subscription", $isInr ? "NATIONAL" : "INTERNATIONAL");
-                }
-                if (!$paymentGateway) return ApiController::sendFailed(request: $request, msg: 'Gateway Error', showDecoded: true);
-            } else {
-                $initType = 'offer_sub';
-                $newPayMode = 'offer_sub';
-                $newPlan = OfferPackage::with('plan')->where('string_id', $assetDetails)->first();
-
-                if (!$newPlan) {
-                    $initType = 'subscription';
-                    $newPayMode = 'new_sub';
-                    $newPlan = SubPlan::with('plan')->where('string_id', $assetDetails)->first();
-                }
-
-                if (!$newPlan || !$newPlan->plan) {
-                    return ApiController::sendFailed(request: $request, msg: 'Sub Error', showDecoded: true);
-                } else {
-                    $paymentGateway = self::getAppAlternativeGateway($from);
-                    if (!$paymentGateway) {
-                        $paymentGateway = PaymentGateway::initByType($initType, $isInr ? "NATIONAL" : "INTERNATIONAL");
-                    }
-
-                    if (!$paymentGateway) return ApiController::sendFailed(request: $request, msg: 'Gateway Error', showDecoded: true);
-
-                    $description = $newPlan->plan->name;
-                    $amount = (float) $newPlan->amount;
-                    $nextMandateAmount = ($amount * $seats) ?? 0;
-                    $payMode = $newPayMode;
-                    $validity = (int) $newPlan->validity;
-                    $planData = $newPlan;
-
-                    $subId = $newPlan->gateway_sub_id ?: null;
-                    if ($newPlan instanceof OfferPackage && $subId) {
-                        $trial_days = (int) ($newPlan->trial_days ?? 0);
-                        $trialAmount = (float) ($newPlan->trial_amount ?? 0);
-                    }
-
-                    if ($trialAmount > 0) $amount = $trialAmount;
-                }
+            if (!$newPlan) {
+                $initType = 'subscription';
+                $newPayMode = 'new_sub';
+                $newPlan = SubPlan::with('plan')->where('string_id', $assetDetails)->first();
             }
+
+            if (!$newPlan || !$newPlan->plan) {
+                return ApiController::sendFailed(request: $request, msg: 'Sub Error', showDecoded: true);
+            }
+
+            $paymentGateway = PaymentGateway::initByType($initType, $isInr ? "NATIONAL" : "INTERNATIONAL");
+            if (!$paymentGateway) return ApiController::sendFailed(request: $request, msg: 'Gateway Error', showDecoded: true);
+
+            $description = $newPlan->plan->name;
+            $amount = (float) $newPlan->amount;
+            $nextMandateAmount = ($amount * $seats) ?? 0;
+            $payMode = $newPayMode;
+            $validity = (int) $newPlan->validity;
+            $planData = $newPlan;
+
+            $subId = $newPlan->gateway_sub_id ?: null;
+            if ($newPlan instanceof OfferPackage && $subId) {
+                $trial_days = (int) ($newPlan->trial_days ?? 0);
+                $trialAmount = (float) ($newPlan->trial_amount ?? 0);
+            }
+
+            if ($trialAmount > 0) $amount = $trialAmount;
             if ($cheapRate) $amount = 1;
         }
 
@@ -181,14 +154,6 @@ class PaymentPricingService
             'is_upgrade' => $isUpgrade ? 1 : 0,
             'nextMandateAmount' => $nextMandateAmount,
         ], showDecoded: true);
-    }
-
-    private static function getAppAlternativeGateway($from): ?PaymentGateway
-    {
-        if (!in_array(strtolower((string)$from), ['old_android_app', 'new_ios_app', 'new_android_app', 'mobile'])) return null;
-        $setting = GlobalSetting::where('key', 'cashfree_alternative_gateway')->first();
-        $val = is_array($setting?->value) ? $setting->value : json_decode($setting?->value ?? '', true);
-        return PaymentGateway::initByGateway($val['gateway'] ?? '', null);
     }
 
     public static function getAssetData(array $assetDetails, $currency, $uid, $offerApplied, $isCheapRateUser): array

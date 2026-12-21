@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Payment\Webhooks;
 use App\Http\Controllers\Payment\PaymentController;
 use App\Http\Controllers\Payment\SubscriptionType;
 use App\Http\Controllers\Utils\ApiController;
-use App\Http\Controllers\Utils\DomainChecker;
 use App\Jobs\ChangeStatusJob;
 use App\Jobs\PreDebitNotificationJob;
 use App\Models\Order;
@@ -128,15 +127,9 @@ class StripeWebhookController extends ApiController
 
     private function handlePaymentCreated(PaymentIntent $paymentIntent): void
     {
-        $metadata = $paymentIntent->metadata ?? [];
-        $notes = json_encode($metadata);
-
-        $ip = $notes->ip ?? null;
-        if (!DomainChecker::isAllowedIps($ip)) {
-            $order = Order::whereStripePaymentIntentId($paymentIntent->id)->first();
-            if ($order) {
-                ChangeStatusJob::dispatch($order->id)->delay(now()->addMinutes(5));
-            }
+        $order = Order::whereStripePaymentIntentId($paymentIntent->id)->first();
+        if ($order) {
+            ChangeStatusJob::dispatch($order->id)->delay(now()->addMinutes(5));
         }
     }
 
@@ -161,7 +154,7 @@ class StripeWebhookController extends ApiController
     private function handlePaymentFailed(PaymentIntent $paymentIntent): void
     {
         $metaData = $paymentIntent->metadata ? $paymentIntent->metadata->toArray() : [];
-        $order = Order::query()->whereOrderId($paymentIntent->id)->orWhere('stripe_payment_intent_id', $paymentIntent->id)->orWhere('crafty_id', $metaData['craftyId'])->first();
+        $order = Order::query()->whereOrderId($paymentIntent->id)->orWhere('stripe_payment_intent_id', $paymentIntent->id)->orWhere('ref_id', $metaData['refId'])->first();
         if ($order) {
             $order->status = 'failed';
             $phone = null;
@@ -191,7 +184,7 @@ class StripeWebhookController extends ApiController
     private function handlePaymentProcessing(PaymentIntent $paymentIntent): void
     {
         $metaData = $paymentIntent->metadata ? $paymentIntent->metadata->toArray() : [];
-        $order = Order::whereStripePaymentIntentId($paymentIntent->id)->orWhere('crafty_id', $metaData['craftyId'])->first();
+        $order = Order::whereStripePaymentIntentId($paymentIntent->id)->orWhere('ref_id', $metaData['refId'])->first();
         if ($order) {
             $order->status = 'processing';
             $order->save();
@@ -201,7 +194,7 @@ class StripeWebhookController extends ApiController
     private function handlePaymentCanceled(PaymentIntent $paymentIntent): void
     {
         $metaData = $paymentIntent->metadata ? $paymentIntent->metadata->toArray() : [];
-        $order = Order::whereStripePaymentIntentId($paymentIntent->id)->orWhere('crafty_id', $metaData['craftyId'])->first();
+        $order = Order::whereStripePaymentIntentId($paymentIntent->id)->orWhere('ref_id', $metaData['refId'])->first();
         if ($order) {
             $order->status = 'canceled';
             $order->save();
@@ -232,7 +225,7 @@ class StripeWebhookController extends ApiController
                 }
             }
         }
-        $order = Order::whereStripePaymentIntentId($charge->payment_intent)->orWhere('crafty_id', $metaData['craftyId'])->first();
+        $order = Order::whereStripePaymentIntentId($charge->payment_intent)->orWhere('ref_id', $metaData['refId'])->first();
         if ($order) {
             $order->status = 'paid';
             $order->stripe_txn_id = $charge->balance_transaction;

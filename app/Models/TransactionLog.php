@@ -48,7 +48,6 @@ use Illuminate\Support\Carbon;
  * @property-read UserData|null $userData
  * @property-read OfferPackage|null $offer
  * @property-read SubPlan|null $subPlan
- * @property-read Subscription|null $subscription
  * @method static Builder|TransactionLog newModelQuery()
  * @method static Builder|TransactionLog newQuery()
  * @method static Builder|TransactionLog query()
@@ -126,9 +125,9 @@ class TransactionLog extends Model
 
     public static function generatePaymentId(): string
     {
-        $txnId = HelperController::generateID(prefix: 'crafty');
+        $txnId = HelperController::generateID(prefix: 'pay');
         while (TransactionLog::wherePaymentId($txnId)->exists()) {
-            $txnId = HelperController::generateID(prefix: 'crafty');
+            $txnId = HelperController::generateID(prefix: 'pay');
         }
         return $txnId;
     }
@@ -136,11 +135,6 @@ class TransactionLog extends Model
     public function userData(): BelongsTo
     {
         return $this->belongsTo(UserData::class, 'user_id', 'uid');
-    }
-
-    public function subscription(): BelongsTo
-    {
-        return $this->belongsTo(Subscription::class, 'plan_id', 'id');
     }
 
     public function subPlan(): BelongsTo
@@ -173,10 +167,9 @@ class TransactionLog extends Model
         return $value === null ? [] : json_decode($value, true);
     }
 
-    public function getRelatedPlanAttribute(): OfferPackage|Subscription|SubPlan|null
+    public function getRelatedPlanAttribute(): OfferPackage|SubPlan|null
     {
         return match ($this->type) {
-            0 => $this->subscription,
             1 => $this->subPlan,
             2 => $this->offer,
             default => null,
@@ -199,7 +192,7 @@ class TransactionLog extends Model
 //            'password' => "",
 //        ];
 //
-//        $paymentLink =  "https://editor.craftyartapp.com/plans";
+//        $paymentLink = config('app.url');
 //
 //        // Handle based on type
 //        if ($planType === 1) { // New plan (SubPlan)
@@ -245,7 +238,7 @@ class TransactionLog extends Model
 //        }
 //
 //        $commonData['link'] = $paymentLink;
-//        $commonData['waBtnLink'] = str_replace("https://www.craftyartapp.com/", "", $paymentLink);
+//        $commonData['waBtnLink'] = $paymentLink;
 //
 //        return $commonData;
 //    }

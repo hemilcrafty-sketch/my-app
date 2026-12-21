@@ -16,7 +16,7 @@ class RazorpayGateway
     public static function createRazorpayOrder(
         PaymentGateway $paymentGateway,
         UserData       $user_data,
-                       $craftyId,
+                       $refId,
                        $trialDays,
                        $isMeta,
                        $promoCodeId,
@@ -58,7 +58,7 @@ $subData = [
                     'customer_notify' => false,
                     'quantity' => $seats,
                     'total_count' => $totalCount,
-                    'notes' => ['craftyId' => $craftyId]
+                    'notes' => ['refId' => $refId]
                 ];
 
 //            $already = TransactionLog::whereUserId($user_data->uid)->whereIn('plan_id', PaymentController::$OFFER_IDS)->exists();
@@ -126,7 +126,7 @@ $subData = [
                 $datas = $razorpay->order->create([
                     'amount' => $amount * 100,
                     'currency' => $currency,
-                    'notes' => ['craftyId' => $craftyId]
+                    'notes' => ['refId' => $refId]
                 ]);
 
                 $orderId = $datas['id'];
@@ -134,7 +134,7 @@ $subData = [
 
             $payment_data = [];
             $payment_data['key'] = $credentials['key_id'];
-            $payment_data['name'] = "CraftyArt";
+            $payment_data['name'] = config('app.name', 'Payment Gateway');
             $payment_data['description'] = $description;
             if (!$is_subs) {
                 $payment_data['customer_id'] = $razorpayCusId;
@@ -144,7 +144,7 @@ $subData = [
                 $payment_data['subscription_id'] = $datas['id'];
             }
             $payment_data['remember_customer'] = True;
-            $payment_data['notes'] = ['craftyId' => $craftyId];
+            $payment_data['notes'] = ['refId' => $refId];
             $payment_data['method'] = [ // Add this to restrict to UPI
                 'upi' => true,
                 'card' => true,

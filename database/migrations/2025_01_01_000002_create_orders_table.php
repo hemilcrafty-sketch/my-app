@@ -18,7 +18,7 @@ class CreateOrdersTable extends Migration
             $table->string('user_id')->nullable()->index();
             $table->text('plan_id')->nullable();
             $table->string('contact_no')->nullable();
-            $table->string('crafty_id')->unique();
+            $table->string('ref_id')->unique();
             $table->string('razorpay_order_id')->nullable()->index();
             $table->string('razorpay_payment_id')->nullable()->index();
             $table->string('stripe_payment_intent_id')->nullable()->index();

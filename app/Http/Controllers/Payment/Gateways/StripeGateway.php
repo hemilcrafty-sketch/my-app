@@ -9,7 +9,6 @@ use App\Models\Pricing\OfferPackage;
 use App\Models\Pricing\SubPlan;
 use App\Models\Revenue\AutoPayTransaction;
 use App\Models\Revenue\UserSubscriptions;
-use App\Models\Subscription;
 use App\Models\UserData;
 use App\Services\PaymentGateway;
 use Carbon\Carbon;
@@ -25,14 +24,14 @@ class StripeGateway
 
     public static function createStripeOrder(
         PaymentGateway                         $paymentGateway,
-                                               $craftyId,
+                                               $refId,
                                                $paymentMethodId,
                                                $isSubscription,
                                                $amount,
                                                $currency,
                                                $stripeCusId,
                                                $userAddOns,
-        Subscription|OfferPackage|SubPlan|null $planData,
+        OfferPackage|SubPlan|null $planData,
                                                $nextMandateAmount = 0,
     ): array|string
     {
@@ -62,7 +61,7 @@ class StripeGateway
         if (!empty($nextMandateAmount)) {
             $maxAmount = $nextMandateAmount;
         } else {
-            if ($planData && !($planData instanceof Subscription)) {
+            if ($planData) {
                 $maxAmount = $planData->amount;
             }
         }
@@ -81,13 +80,13 @@ class StripeGateway
                 'currency' => $currency,
                 'customer' => $stripeCusId,
                 'payment_method' => $paymentMethodId,
-                'description' => 'Payment for Craftyart Service',
-                'return_url' => 'https://www.craftyartapp.com',
+                'description' => 'Payment for Service',
+                'return_url' => config('app.url', url('/')),
                 'confirmation_method' => 'automatic',
                 'setup_future_usage' => 'off_session',
                 'confirm' => true,
                 'metadata' => [
-                    'craftyId' => $craftyId
+                    'refId' => $refId
                 ],
             ];
 
@@ -100,7 +99,7 @@ class StripeGateway
                             'interval' => 'sporadic',
                             'reference' => $subscriptionId,
                             'start_date' => now()->timestamp,
-                            'description' => 'CraftyArt automatic subscription payments',
+                            'description' => 'Automatic subscription payments',
                             'supported_types' => ['india'],
                         ],
                     ],
@@ -127,7 +126,7 @@ class StripeGateway
 
 //    public static function createStripeOrder(
 //        PaymentGateway $paymentGateway,
-//                       $craftyId,
+//                       $refId,
 //                       $paymentMethodId,
 //                       $subId,
 //                       $amount,
@@ -159,7 +158,7 @@ class StripeGateway
 //                ],
 //                'expand' => ['latest_invoice.payment_intent'],
 //                'metadata' => [
-//                    'craftyId' => $craftyId
+//                    'refId' => $refId
 //                ],
 //            ];
 //
@@ -194,13 +193,13 @@ class StripeGateway
 //                'currency' => $currency,
 //                'customer' => $stripeCusId,
 //                'payment_method' => $paymentMethodId,
-//                'description' => 'Payment for Craftyart Service',
-//                'return_url' => 'https://www.craftyartapp.com',
+//                'description' => 'Payment for Service',
+//                'return_url' => config('app.url', url('/')),
 //                'confirmation_method' => 'automatic',
 //                'setup_future_usage' => 'off_session',
 //                'confirm' => true,
 //                'metadata' => [
-//                    'craftyId' => $craftyId
+//                    'refId' => $refId
 //                ],
 //            ];
 //        }
@@ -287,7 +286,7 @@ class StripeGateway
                 );
             }
 
-            $craftyId = Order::generateCraftyId();
+            $refId = Order::generateRefId();
 
             $amount = $userSubData->amount;
 
@@ -296,12 +295,12 @@ class StripeGateway
                 'currency' => strtolower($refOrder->currency),
                 'customer' => $userData->stripe_cus_id,
                 'payment_method' => $userSubData->payment_method_id,
-                'description' => 'Recurring Payment for Craftyart Service',
+                'description' => 'Recurring Payment for Service',
                 'confirmation_method' => 'automatic',
                 'off_session' => true,
                 'confirm' => true,
                 'metadata' => [
-                    'craftyId' => $craftyId
+                    'refId' => $refId
                 ],
             ];
 
@@ -333,7 +332,7 @@ class StripeGateway
                 'emp_id' => $refOrder->emp_id,
                 'user_id' => $refOrder->user_id,
                 'plan_id' => $refOrder->plan_id,
-                'crafty_id' => $craftyId,
+                'ref_id' => $refId,
                 'contact_no' => $refOrder->contact_no,
                 'order_id' => $orderId,
                 'subscription_id' => $userSubData->gateway_subscription_id,

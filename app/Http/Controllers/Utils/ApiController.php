@@ -70,7 +70,6 @@ class ApiController extends Controller
     public function isFakeRequest(Request $request): bool
     {
         if ($request->isMethod('get')) return true;
-        if (!DomainChecker::isValidDomain($request)) return true;
         if ($this->checkAuthKey()) return true;
         return false;
     }
@@ -78,7 +77,6 @@ class ApiController extends Controller
     public function isFakeRequestAndUser(Request $request): bool
     {
         if ($request->isMethod('get')) return true;
-        if (!DomainChecker::isValidDomain($request)) return true;
         if ($this->checkAuthKeyAndUid()) return true;
         return false;
     }
@@ -86,22 +84,19 @@ class ApiController extends Controller
     public function isFakeRequestAndCreator(Request $request): bool
     {
         if ($request->isMethod('get')) return true;
-        if (!DomainChecker::isValidDomain($request)) return true;
         if ($this->checkAuthKeyAndCreator()) return true;
         return false;
     }
     public function isFakeRequestAndHOC(Request $request): bool
     {
         if ($request->isMethod('get')) return true;
-        if (!DomainChecker::isValidDomain($request)) return true;
         if ($this->checkAuthKeyAndHOC()) return true;
         return false;
     }
 
     public function isFromBgRemoverDomain(Request $request): bool
     {
-        if (DomainChecker::isValidDomain($request)) return true;
-        return false;
+        return true;
     }
 
     private function checkAuthKey(): bool

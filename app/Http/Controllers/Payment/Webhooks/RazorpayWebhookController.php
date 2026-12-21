@@ -120,9 +120,9 @@ class RazorpayWebhookController extends ApiController
         $payment = $payload['payment']['entity'];
 
         $notes = $payment['notes'] ?? [];
-        $craftyId = $notes['craftyId'] ?? null;
+        $refId = $notes['refId'] ?? null;
         $query = Order::where('order_id', $orderEntity['id']);
-        if (!empty($craftyId)) $query->orWhere('crafty_id', $craftyId);
+        if (!empty($refId)) $query->orWhere('ref_id', $refId);
         $order = $query->first();
 
         if ($order) {
@@ -150,9 +150,9 @@ class RazorpayWebhookController extends ApiController
         $payment = $payload['payment']['entity'];
 
         $notes = $subscription['notes'] ?? [];
-        $craftyId = $notes['craftyId'] ?? null;
+        $refId = $notes['refId'] ?? null;
 
-        $refOrder = Order::whereSubscriptionId($subscription['id'])->orWhere('crafty_id', $craftyId)->first();
+        $refOrder = Order::whereSubscriptionId($subscription['id'])->orWhere('ref_id', $refId)->first();
         if (!$refOrder) return;
 
         $order = Order::whereOrderId($payment['order_id'])->first();
@@ -169,7 +169,7 @@ class RazorpayWebhookController extends ApiController
                 'emp_id' => Order::getOrderAssignEmpId($refOrder->user_id),
                 'user_id' => $refOrder->user_id,
                 'plan_id' => $refOrder->plan_id,
-                'crafty_id' => Order::generateCraftyId(),
+                'ref_id' => Order::generateRefId(),
                 'contact_no' => $refOrder->contact_no,
                 'order_id' => $payment['order_id'],
                 'subscription_id' => $subscription['id'],

@@ -24,7 +24,7 @@ class CashfreeGateway
     public static function createCashfreeOrder(
         PaymentGateway $paymentGateway,
         UserData $user_data,
-        $craftyId,
+        $refId,
         $amount,
         $currency,
         $customerRefId,
@@ -63,7 +63,7 @@ class CashfreeGateway
 
             $url = !empty($url) ? $url : (config('app.url') ?: url('/'));
             $separator = str_contains($url, '?') ? '&' : '?';
-            $returnUrl = rtrim($url, '&?') . $separator . "transaction_id=" . $craftyId . "&type=cashfree";
+            $returnUrl = rtrim($url, '&?') . $separator . "transaction_id=" . $refId . "&type=cashfree";
             $payload = [
                 'subscription_id' => $subscriptionId,
                 'subscription_expiry_time' => $expireAt,
@@ -75,7 +75,7 @@ class CashfreeGateway
                 ],
 
                 'plan_details' => [
-                    'plan_name'       => $craftyId,
+                    'plan_name'       => $refId,
                     'plan_type'       => 'ON_DEMAND',
                     'plan_currency'   => $currency === 'INR' ? 'INR' : 'USD',
                     'plan_max_amount' => (float) $maxAmount,
@@ -94,7 +94,7 @@ class CashfreeGateway
                 ],
 
                 'subscription_tags' => [
-                    'crafty_id' => (string) $craftyId,
+                    'ref_id' => (string) $refId,
                 ],
             ];
             $res = Http::withHeaders($headers)
@@ -111,13 +111,13 @@ class CashfreeGateway
                 );
             }
             return [
-                'id' => $craftyId,
+                'id' => $refId,
                 'subscription_id' => $subscriptionId,
                 'subscription_type' => SubscriptionType::TOKENIZE->value,
                 'next_mandate_amount' => $maxAmount,
                 'key' => 'order_id',
                 'data' => [
-                    'order_id' => $craftyId,
+                    'order_id' => $refId,
                     'mode' => $paymentGateway->credentials['mode'] ?? 'sandbox',
                     'client_id' => $paymentGateway->credentials['client_id'] ?? null,
                     'subscription_id' => $subscriptionId,
@@ -138,7 +138,7 @@ class CashfreeGateway
             $create_orders_request = new CreateOrderRequest();
             $create_orders_request->setOrderAmount((float) $amount);
             $create_orders_request->setOrderCurrency($currency === 'INR' ? 'INR' : 'USD');
-            $create_orders_request->setOrderId($craftyId);
+            $create_orders_request->setOrderId($refId);
 
             $customer_details = new CustomerDetails();
             $customer_details->setCustomerId($customerRefId);
@@ -162,7 +162,7 @@ class CashfreeGateway
             $payment_data = [
                 'payment_session_id' => $sessionId,
                 'cf_order_id' => $cfOrderId,
-                'order_id' => $craftyId,
+                'order_id' => $refId,
                 'is_subscription' => false,
                 'subscription_id' => null,
                 'mode' => $paymentGateway->credentials['mode'] ?? 'sandbox',
@@ -260,16 +260,16 @@ class CashfreeGateway
                 );
             }
 
-            $craftyId = Order::generateCraftyId();
+            $refId = Order::generateRefId();
             $amount = $userSubData->amount;
 
             $orderData = [
                 'emp_id' => $refOrder->emp_id,
                 'user_id' => $refOrder->user_id,
                 'plan_id' => $refOrder->plan_id,
-                'crafty_id' => $craftyId,
+                'ref_id' => $refId,
                 'contact_no' => $refOrder->contact_no,
-                'order_id' => $craftyId,
+                'order_id' => $refId,
                 'subscription_id' => $userSubData->gateway_subscription_id,
                 'subscription_type' => $userSubData->subscription_type,
                 'gateway' => 'cashfree',
@@ -298,7 +298,7 @@ class CashfreeGateway
 
             AutoPayTransaction::create([
                 "user_id" => $userSubData->user_id,
-                "order_id" => $craftyId,
+                "order_id" => $refId,
                 "subscription_id" => $userSubData->gateway_subscription_id,
                 'subscription_type' => $userSubData->subscription_type,
                 'payment_gateway' => 'cashfree',
@@ -318,7 +318,7 @@ class CashfreeGateway
                 'x-api-version'   => '2026-01-01',
             ])->acceptJson()->asJson()->post("https://sandbox.cashfree.com/pg/subscriptions/pay", [
                 'subscription_id'       => $userSubData->gateway_subscription_id,
-                'payment_id'            => $craftyId,
+                'payment_id'            => $refId,
                 'payment_type'          => 'CHARGE',
                 'payment_amount'        => (float) $amount,
                 'payment_schedule_date' => now('Asia/Kolkata')->addDay()->toIso8601String(),
@@ -330,7 +330,7 @@ class CashfreeGateway
             if ($httpResponse->failed()) {
                 $order->update(['status' => 'failed']);
 
-                AutoPayTransaction::where('order_id', $craftyId)
+                AutoPayTransaction::where('order_id', $refId)
                     ->where('subscription_id', $userSubData->gateway_subscription_id)
                     ->update([
                         'status' => 'failed',

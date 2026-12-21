@@ -16,7 +16,6 @@ use App\Models\PromoCode;
 use App\Models\PurchaseHistory;
 use App\Models\Revenue\MasterPurchaseHistory;
 use App\Models\Revenue\UserSubscriptions;
-use App\Models\Subscription;
 use App\Models\TransactionLog;
 use App\Models\UserData;
 use App\Services\PaymentGateway;
@@ -412,13 +411,7 @@ class PaymentPurchaseService
             }
             $is_trial = $trial_days > 0;
         } else {
-            $subData = Subscription::find($plan_id);
-            if (!$subData) return ["success" => false, "msg" => "plan not found"];
-            $validity = $subData->validity;
-            $trial_days = $subData->trial_days;
-            $price = $isInr ? $subData->price : $subData->price_dollar;
-            $type = TransactionLog::$OLD_PLAN;
-            if (!$already && $isInr) $is_trial = $trial_days > 0;
+            return ["success" => false, "msg" => "plan not found"];
         }
 
         if (!empty($plan_limit) && $is_trial) {

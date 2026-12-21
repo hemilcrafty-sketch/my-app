@@ -8,7 +8,6 @@ use App\Http\Controllers\Pricing\PlanController;
 use App\Http\Controllers\Pricing\PromoCodeController;
 use App\Http\Controllers\Pricing\SubPlanController;
 use App\Http\Controllers\Pricing\TemplateController;
-use App\Http\Controllers\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 // Admin Authentication Routes
@@ -72,11 +71,4 @@ Route::middleware('auth')->group(function () {
 
     // Test Checkout
     Route::match(['get', 'post'], 'checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-
-    // Payment Settings
-    Route::get('payment_setting', [SubscriptionController::class, 'showPaymentSetting'])
-        ->name('payment_setting');
-
-    Route::post('update_payment/{id}', [SubscriptionController::class, 'updatePaymentSetting'])
-        ->name('payment.update');
 });

@@ -8,7 +8,6 @@ use App\Http\Controllers\Payment\Gateways\PhonePeGateway;
 use App\Http\Controllers\Payment\Gateways\RazorpayGateway;
 use App\Http\Controllers\Payment\Gateways\StripeGateway;
 use App\Http\Controllers\Utils\ApiController;
-use App\Http\Controllers\Utils\DomainChecker;
 use App\Http\Controllers\Utils\HelperController;
 use App\Jobs\ChangeStatusJob;
 use App\Models\Order;
@@ -17,7 +16,6 @@ use App\Models\Pricing\SubPlan;
 use App\Models\PurchaseHistory;
 use App\Models\Revenue\MasterPurchaseHistory;
 use App\Models\Revenue\UserSubscriptions;
-use App\Models\Subscription;
 use App\Models\TransactionLog;
 use App\Models\UserData;
 use App\Services\Payment\PaymentCustomerService;
@@ -123,19 +121,19 @@ class PaymentController extends ApiController
                 $datas = Order::whereGateway('phonepe_pg')->where("status", "!=", "failed")->limit(100)->get();
                 foreach ($datas as $value) {
                     try {
-                        $phonepeData = $phonepe->getOrderStatus($value->crafty_id, true);
-                        if ($phonepeData->getState() === 'COMPLETED' && !MasterPurchaseHistory::whereTransactionId($value->crafty_id)->exists()) {
+                        $phonepeData = $phonepe->getOrderStatus($value->ref_id, true);
+                        if ($phonepeData->getState() === 'COMPLETED' && !MasterPurchaseHistory::whereTransactionId($value->ref_id)->exists()) {
 
                             $paidAmount = $phonepeData->getAmount() / 100;
 
-                            $value->payment_id = $value->crafty_id;
+                            $value->payment_id = $value->ref_id;
                             $value->paid = $paidAmount;
                             $value->status = 'paid';
                             $value->save();
 
                             $result = PaymentPurchaseService::enterTransData(
                                 request: $request,
-                                transaction_id: $value->crafty_id,
+                                transaction_id: $value->ref_id,
                                 method: 'phonepe_pg',
                                 currency_code: "INR",
                                 isManual: 1,
@@ -143,7 +141,7 @@ class PaymentController extends ApiController
                             $data[] = $result;
                         }
                     } catch (Exception $e) {
-                        $errors[] = "PhonePe order status check failed for order ID: {$value->crafty_id}, error: {$e->getMessage()}";
+                        $errors[] = "PhonePe order status check failed for order ID: {$value->ref_id}, error: {$e->getMessage()}";
                     }
                 }
             }
@@ -206,7 +204,7 @@ class PaymentController extends ApiController
         $id = $request->get('id');
         if (is_null($id)) return $this->failed(msg: "Parameters missing!");
 
-        $order = Order::whereCraftyId($id)->whereStatus('failed')->first();
+        $order = Order::whereRefId($id)->whereStatus('failed')->first();
         if (!$order) return $this->successed(msg: $errorMsg);
 
         $user_data = UserData::where("uid", $order->user_id)->first();
@@ -225,14 +223,7 @@ class PaymentController extends ApiController
         $offerMsg = null;
         $autoTrigger = false;
 
-        if ($order->type === 'old_sub') {
-            $purchaseData = Subscription::getSubs(ids: [$order->plan_id], currency: $order->currency, status: null);
-            if (!$purchaseData) return $this->failed(msg: "Invalid Payment");
-            $purchaseData = $purchaseData[0];
-            $description = $purchaseData['package_name'];
-            $id = "" . $purchaseData['id'];
-            $amount = $purchaseData['price'];
-        } else if ($order->type === 'new_sub') {
+        if ($order->type === 'new_sub') {
             $subPlan = SubPlan::with('plan')->where('string_id', $order->plan_id)->first();
             if (!$subPlan || !$subPlan->plan) return $this->failed(msg: "Invalid Payment");
             $description = $subPlan->plan->name;
@@ -307,7 +298,7 @@ class PaymentController extends ApiController
                     $payment_data['order_id'] = $order->razorpay_order_id;
                 }
                 $payment_data['remember_customer'] = True;
-                $payment_data['notes'] = ['craftyId' => $order->crafty_id];
+                $payment_data['notes'] = ['refId' => $order->ref_id];
                 $payment_data['method'] = [ // Add this to restrict to UPI
                     'upi' => true,
                     'card' => true,
@@ -328,9 +319,7 @@ class PaymentController extends ApiController
                     $payment_data['prefill'] = ['contact' => $user_data->contact_no];
                 }
 
-                if (!DomainChecker::isAllowedIps($ipData['ip'])) {
-                    ChangeStatusJob::dispatch($order->id)->delay(now()->addMinutes(5));
-                }
+                ChangeStatusJob::dispatch($order->id)->delay(now()->addMinutes(5));
 
                 $returnRes['paymentData'] = $payment_data;
             }
@@ -564,14 +553,14 @@ class PaymentController extends ApiController
 
         $ipData = HelperController::getIpAndCountry($request);
         $currency = $ipData['cur'];
-        $fromAllowedIp = DomainChecker::isAllowedIps($ipData['ip']);
+        $fromAllowedIp = false;
 
         if (strtoupper($currency) != "INR") $currency = "USD";
 
         $isInr = $currency === "INR";
 
         if ($refId) {
-            $order = Order::whereCraftyId($refId)->first();
+            $order = Order::whereRefId($refId)->first();
             if ($order) $this->uid = $order->user_id;
         }
 
@@ -644,7 +633,7 @@ class PaymentController extends ApiController
 
         if ($payMode !== 'template') $offerApplied = false;
 
-        /** @var Subscription|OfferPackage|SubPlan|null $planData */
+        /** @var OfferPackage|SubPlan|null $planData */
         $planData = $paymentDetails['planData'];
 
         $isSubscription = !empty($subId);
@@ -660,7 +649,7 @@ class PaymentController extends ApiController
             return $this->successed(datas: ['stripe_data' => $stripe_data, 'type' => $gatewayType]);
         }
 
-        $craftyId = Order::generateCraftyId();
+        $refId = Order::generateRefId();
 
         $newAddOns = [];
 
@@ -671,7 +660,7 @@ class PaymentController extends ApiController
                 $datas = NewRazorpayGateway::createRazorpayOrder(
                     paymentGateway: $paymentGateway,
                     user_data: $user_data,
-                    craftyId: $craftyId,
+                    refId: $refId,
                     amount: $amount,
                     currency: $currency,
                     razorpayCusId: $paymentGatewayRefId,
@@ -683,7 +672,7 @@ class PaymentController extends ApiController
                 $tokenizeFailed = empty($datas) || is_string($datas) || !empty($datas['error_code']);
                 if ($tokenizeFailed) {
                     Log::warning('NewRazorpayGateway tokenized order failed, falling back to RazorpayGateway', [
-                        'craftyId' => $craftyId,
+                        'refId' => $refId,
                         'response' => $datas,
                     ]);
                     $datas = null;
@@ -694,7 +683,7 @@ class PaymentController extends ApiController
                 $datas = RazorpayGateway::createRazorpayOrder(
                     paymentGateway: $paymentGateway,
                     user_data: $user_data,
-                    craftyId: $craftyId,
+                    refId: $refId,
                     trialDays: $trialDays,
                     isMeta: $isMeta,
                     promoCodeId: $promoCodeId,
@@ -713,7 +702,7 @@ class PaymentController extends ApiController
                 $datas = CashfreeGateway::createCashfreeOrder(
                     paymentGateway: $paymentGateway,
                     user_data: $user_data,
-                    craftyId: $craftyId,
+                    refId: $refId,
                     amount: $amount,
                     currency: $currency,
                     customerRefId: $paymentGatewayRefId,
@@ -725,13 +714,13 @@ class PaymentController extends ApiController
                     url: $url
                 );
             } catch (\Exception $e) {
-                Log::error("Order creation failed - 8", ['gateway' => $gatewayType, 'userUid' => $user_data->uid, 'userEmail' => $user_data->email, 'craftyId' => $craftyId, 'error' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine(), 'trace' => $e->getTraceAsString(), 'request' => $request->all()]);
+                Log::error("Order creation failed - 8", ['gateway' => $gatewayType, 'userUid' => $user_data->uid, 'userEmail' => $user_data->email, 'refId' => $refId, 'error' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine(), 'trace' => $e->getTraceAsString(), 'request' => $request->all()]);
                 return $this->failed(msg: $e->getMessage());
             }
         } else if ($gatewayType === 'stripe') {
             $datas = StripeGateway::createStripeOrder(
                 paymentGateway: $paymentGateway,
-                craftyId: $craftyId,
+                refId: $refId,
                 paymentMethodId: $paymentMethodId,
                 isSubscription: $isSubscription,
                 amount: $amount,
@@ -744,24 +733,24 @@ class PaymentController extends ApiController
             $datas = PhonePeGateway::createPhonepe(
                 paymentGateway: $paymentGateway,
                 isSubscription: $isSubscription,
-                craftyId: $craftyId,
+                refId: $refId,
                 amount: $amount,
                 seats: $seats,
                 userAddOns: $newAddOns,
                 planData: $planData,
             );
         } else {
-            Log::error("Order creation failed - 9", ['gateway' => $gatewayType, 'userUid' => $user_data->uid, 'userEmail' => $user_data->email, 'craftyId' => $craftyId, 'request' => $request->all()]);
+            Log::error("Order creation failed - 9", ['gateway' => $gatewayType, 'userUid' => $user_data->uid, 'userEmail' => $user_data->email, 'refId' => $refId, 'request' => $request->all()]);
             return $this->failed(datas: ['gateway' => $gatewayType]);
         }
 
         if (empty($datas) || is_string($datas) || (isset($datas['error_code']) && !empty($datas['error_code']))) {
-            Log::error("Order creation failed - 10", ['datas' => $datas, 'gateway' => $gatewayType, 'userUid' => $user_data->uid, 'userEmail' => $user_data->email, 'craftyId' => $craftyId, 'request' => $request->all()]);
+            Log::error("Order creation failed - 10", ['datas' => $datas, 'gateway' => $gatewayType, 'userUid' => $user_data->uid, 'userEmail' => $user_data->email, 'refId' => $refId, 'request' => $request->all()]);
             return $this->failed(msg: "Empty Data", datas: ['datas' => $datas, 'gatewayType' => $gatewayType], showDecoded: $this->isTester());
         }
         $notes = [
             'isTempUser' => $user_data->is_temp_user == 1,
-            'craftyId' => $craftyId,
+            'refId' => $refId,
             'plan_id' => $assetDetails,
             'amount' => $amount,
             'currency' => $currency,
@@ -782,7 +771,7 @@ class PaymentController extends ApiController
             'emp_id' => Order::getOrderAssignEmpId($this->uid),
             'user_id' => $this->uid,
             'plan_id' => $assetDetails,
-            'crafty_id' => $craftyId,
+            'ref_id' => $refId,
             'contact_no' => $user_data->contact_no,
             'order_id' => $datas['id'] ?? null,
             'subscription_id' => $datas['subscription_id'] ?? null,
@@ -814,7 +803,7 @@ class PaymentController extends ApiController
 
         Order::create($orderData);
 
-        return $this->successed(datas: ['data' => $datas['data'], 'type' => $gatewayType, 'amount' => $amount, 'currency' => $currency, 'crafty_id' => $craftyId]);
+        return $this->successed(datas: ['data' => $datas['data'], 'type' => $gatewayType, 'amount' => $amount, 'currency' => $currency, 'ref_id' => $refId]);
     }
 
     function webhook(Request $request): array|string

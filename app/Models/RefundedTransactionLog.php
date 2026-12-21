@@ -46,7 +46,6 @@ use Illuminate\Support\Carbon;
  * @property-read UserData|null $userData
  * @property-read OfferPackage|null $offer
  * @property-read SubPlan|null $subPlan
- * @property-read Subscription|null $subscription
  * @method static Builder|TransactionLog newModelQuery()
  * @method static Builder|TransactionLog newQuery()
  * @method static Builder|TransactionLog query()

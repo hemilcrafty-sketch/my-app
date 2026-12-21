@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Reconstructed from PaymentMetadata model (crafty-art-admin-panel)
+ * Reconstructed from PaymentMetadata model
  * (no original migration exists in source repositories).
  */
 class CreatePaymentMetadataTable extends Migration

@@ -21,7 +21,7 @@ use Illuminate\Support\Collection;
  * @property string|null $user_id
  * @property string|null $plan_id
  * @property string|null $contact_no
- * @property string $crafty_id
+ * @property string $ref_id
  * @property string $razorpay_order_id
  * @property string|null $razorpay_payment_id
  * @property string|null $stripe_payment_intent_id
@@ -48,7 +48,6 @@ use Illuminate\Support\Collection;
  * @property-read mixed $plan_items
  * @property-read OfferPackage|null $offerPackage
  * @property-read SubPlan|null $subPlan
- * @property-read Subscription|null $subscription
  * @property-read UserData|null $user
  * @method static Builder|Order newModelQuery()
  * @method static Builder|Order newQuery()
@@ -65,7 +64,7 @@ use Illuminate\Support\Collection;
  * @method static Builder|Order wherePaid($value)
  * @method static Builder|Order wherePlanId($value)
  * @method static Builder|Order whereRawNotes($value)
- * @method static Builder|Order whereCraftyId($value)
+ * @method static Builder|Order whereRefId($value)
  * @method static Builder|Order whereOrderId($value)
  * @method static Builder|Order wherePaymentId($value)
  * @method static Builder|Order whereRazorpayOrderId($value)
@@ -90,10 +89,10 @@ class Order extends Model
 
     protected $guarded = [];
 
-    public static function generateCraftyId(): string
+    public static function generateRefId(): string
     {
         $txnId = HelperController::generateID('txn_');
-        while (Order::whereCraftyId($txnId)->exists()) {
+        while (Order::whereRefId($txnId)->exists()) {
             $txnId = HelperController::generateID('txn_');
         }
         return $txnId;
@@ -142,14 +141,6 @@ class Order extends Model
     {
         return $this->belongsTo(SubPlan::class, 'plan_id', 'string_id')
             ->orWhere('id', $this->plan_id);
-    }
-
-    /**
-     * Relationship for old_sub and offer type orders - Subscription
-     */
-    public function subscription(): BelongsTo
-    {
-        return $this->belongsTo(Subscription::class, 'plan_id');
     }
 
     public function offerPackage(): BelongsTo

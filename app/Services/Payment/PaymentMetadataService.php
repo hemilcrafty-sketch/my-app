@@ -7,7 +7,6 @@ use App\Http\Controllers\Payment\SubscriptionType;
 use App\Models\Order;
 use App\Models\Revenue\UserSubscriptions;
 use App\Models\UserData;
-use App\Models\UserDataDeleted;
 use App\Services\PaymentGateway;
 use Carbon\Carbon;
 use Cashfree\ApiException;
@@ -81,10 +80,10 @@ class PaymentMetadataService
                         }
 
                         $metadata = $charge->metadata->toArray();
-                        $craftyId = $metadata['craftyId'] ?? null;
+                        $refId = $metadata['refId'] ?? null;
 
                         $query = Order::whereStripeTxnId($transaction_id)->orWhere('payment_id', $transaction_id);
-                        if (!empty($craftyId)) $query->orWhere('crafty_id', $craftyId);
+                        if (!empty($refId)) $query->orWhere('ref_id', $refId);
                         $orderData = $query->first();
 
                         if ($orderData) {
@@ -133,10 +132,10 @@ class PaymentMetadataService
                     }
 
                     $notes = $transaction['notes'] ?? [];
-                    $craftyId = $notes['craftyId'] ?? null;
+                    $refId = $notes['refId'] ?? null;
 
                     $query = Order::whereRazorpayPaymentId($transaction_id)->orWhere('payment_id', $transaction_id);
-                    if (!empty($craftyId)) $query->orWhere('crafty_id', $craftyId);
+                    if (!empty($refId)) $query->orWhere('ref_id', $refId);
                     $orderData = $query->first();
 
                     if ($orderData) {
@@ -175,7 +174,7 @@ class PaymentMetadataService
                                 self::getPhonePePaymentTimestamp($paymentData)
                             );
 
-                            $query = Order::whereOrderId($transaction_id)->orWhere('crafty_id', $transaction_id);
+                            $query = Order::whereOrderId($transaction_id)->orWhere('ref_id', $transaction_id);
                             $orderData = $query->first();
 
                             if ($orderData) {
@@ -204,7 +203,7 @@ class PaymentMetadataService
                                 self::getPhonePePaymentTimestamp($statusCheckResponse)
                             );
 
-                            $query = Order::whereOrderId($transaction_id)->orWhere('crafty_id', $transaction_id);
+                            $query = Order::whereOrderId($transaction_id)->orWhere('ref_id', $transaction_id);
                             $orderData = $query->first();
 
                             if ($orderData) {
@@ -271,13 +270,6 @@ class PaymentMetadataService
             $error = $e->getMessage();
         }
         $user_data = UserData::where("uid", $uid)->first();
-        if (!$user_data) {
-            $user_data = UserDataDeleted::where("uid", $uid)->first();
-            if ($user_data) {
-                $user_data = json_decode($user_data->raw_data);
-                $user_data->is_user_deleted = true;
-            }
-        }
         if (!$user_data) {
             $error = "User data not found for uid: $uid";
             $isSuccessed = false;
@@ -441,7 +433,7 @@ class PaymentMetadataService
                 }, 'first_subscription_order_id')
                 ->where('gateway', 'cashfree')
                 ->where(function ($query) use ($transactionId) {
-                    $query->where('order_id', $transactionId)->orWhere('crafty_id', $transactionId);
+                    $query->where('order_id', $transactionId)->orWhere('ref_id', $transactionId);
                 })
                 ->first();
 

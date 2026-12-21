@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Reconstructed from MasterPurchaseHistory model (connection: crafty_revenue_mysql)
+ * Reconstructed from MasterPurchaseHistory model
  * (no original migration exists in source repositories).
  */
 class CreateMasterPurchaseHistoryTable extends Migration

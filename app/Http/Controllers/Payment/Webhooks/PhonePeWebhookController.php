@@ -45,7 +45,7 @@ class PhonePeWebhookController extends ApiController
             $amount = $payload['amount'] ?? 0;
 
             if ($event === 'checkout.order.completed' || $event === 'subscription.redemption.transaction.completed' || $event === 'subscription.redemption.order.completed') {
-                $order = Order::where('order_id', $orderId)->orWhere('crafty_id', $merchantOrderId)->orWhere('subscription_id', $merchantSubscriptionId)->first();
+                $order = Order::where('order_id', $orderId)->orWhere('ref_id', $merchantOrderId)->orWhere('subscription_id', $merchantSubscriptionId)->first();
                 if (!$order) return response()->json(['success' => true]);
 
                 $order->status = 'paid';
@@ -68,7 +68,7 @@ class PhonePeWebhookController extends ApiController
                     currency_code: "INR",
                     isManual: 0);
             } else if ($event === 'subscription.redemption.transaction.failed' || $event === 'subscription.redemption.order.failed') {
-                $order = Order::query()->where('order_id', $orderId)->orWhere('crafty_id', $merchantOrderId)->first();
+                $order = Order::query()->where('order_id', $orderId)->orWhere('ref_id', $merchantOrderId)->first();
                 if (!$order) {
                     return response()->json(['success' => true]);
                 }
@@ -76,7 +76,7 @@ class PhonePeWebhookController extends ApiController
                 AutoPayTransaction::whereOrderId($merchantOrderId)->update(['status' => 'failed', 'payment_status' => 'FAILED']);
                 PreDebitNotificationJob::dispatch("phonepe_pg", $order->subscription_id, $amount / 100, true)->delay(now()->addMinutes(5));
             } else if ($event === 'checkout.order.failed') {
-                $order = Order::where('order_id', $orderId)->orWhere('crafty_id', $merchantOrderId)->first();
+                $order = Order::where('order_id', $orderId)->orWhere('ref_id', $merchantOrderId)->first();
                 if (!$order) return response()->json(['success' => true]);
 
                 $order->status = 'failed';

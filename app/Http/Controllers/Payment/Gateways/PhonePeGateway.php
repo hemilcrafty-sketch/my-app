@@ -12,7 +12,6 @@ use App\Models\Pricing\OfferPackage;
 use App\Models\Pricing\SubPlan;
 use App\Models\Revenue\AutoPayTransaction;
 use App\Models\Revenue\UserSubscriptions;
-use App\Models\Subscription;
 use App\Services\PaymentGateway;
 use Carbon\Carbon;
 use Exception;
@@ -325,7 +324,7 @@ class PhonePeGateway extends ApiController
                     'emp_id' => $refOrder->emp_id,
                     'user_id' => $refOrder->user_id,
                     'plan_id' => $refOrder->plan_id,
-                    'crafty_id' => Order::generateCraftyId(),
+                    'ref_id' => Order::generateRefId(),
                     'contact_no' => $refOrder->contact_no,
                     'order_id' => $merchantOrderId,
                     'subscription_id' => $merchantSubscriptionId,
@@ -524,11 +523,11 @@ class PhonePeGateway extends ApiController
     public static function createPhonepe(
         PaymentGateway                         $paymentGateway,
                                                $isSubscription,
-                                               $craftyId,
+                                               $refId,
                                                $amount,
                                                $seats,
                                                $userAddOns,
-        Subscription|OfferPackage|SubPlan|null $planData,
+        OfferPackage|SubPlan|null $planData,
                                                $nextMandateAmount = 0,
                                                $isStandardSub = false,
     ): string|array|false
@@ -548,7 +547,7 @@ class PhonePeGateway extends ApiController
         if (!empty($nextMandateAmount)) {
             $maxAmount = $nextMandateAmount;
         } else {
-            if ($planData && !($planData instanceof Subscription)) {
+            if ($planData) {
                 $maxAmount = $planData->amount;
             }
         }
@@ -567,7 +566,7 @@ class PhonePeGateway extends ApiController
                     "amount" => $amount * 100,
                     "expireAt" => $expiryTime->timestamp * 1000,
                     "metaInfo" => [
-                        "udf1" => $craftyId,
+                        "udf1" => $refId,
                     ]
                 ];
 
@@ -676,50 +675,50 @@ class PhonePeGateway extends ApiController
                                 'ios' => [
                                     [
                                         'name' => 'PhonePe',
-                                        'icon' => 'https://media.craftyartapp.com/icons/phonepe.png',
+                                        'icon' => '',
                                         'intent_url' => "ppe://mandate?$iosUpiIntentUrl"
                                     ],
                                     [
                                         'name' => 'Paytm',
-                                        'icon' => 'https://media.craftyartapp.com/icons/paytm.png',
+                                        'icon' => '',
                                         'intent_url' => "paytmmp://upi/mandate?$iosUpiIntentUrl"
                                     ],
                                     [
                                         'name' => 'GPay',
-                                        'icon' => 'https://media.craftyartapp.com/icons/gpay.png',
+                                        'icon' => '',
                                         'intent_url' => "gpay://upi/mandate?$iosUpiIntentUrl"
                                     ],
                                     [
                                         'name' => 'Any',
-                                        'icon' => 'https://media.craftyartapp.com/icons/upi.png',
+                                        'icon' => '',
                                         'intent_url' => $intentUrl,
                                     ]
                                 ],
                                 'android' => [
                                     [
                                         'name' => 'PhonePe',
-                                        'icon' => 'https://media.craftyartapp.com/icons/phonepe.png',
+                                        'icon' => '',
 //                                       'intent_url' => "ppe://" . str_replace("upi://", "", $intentUrl)
 //                                       'intent_url' => $androidUpiIntentUrl . "#Intent;scheme=upi;package=" . "com.phonepe.app" . ";end;"
                                         'intent_url' => "$androidIntent#Intent;" . "scheme=upi;" . "package=com.phonepe.app;" . "end"
                                     ],
                                     [
                                         'name' => 'Paytm',
-                                        'icon' => 'https://media.craftyartapp.com/icons/paytm.png',
+                                        'icon' => '',
 //                                        'intent_url' => "paytmmp://" . str_replace("upi://", "", $intentUrl)
 //                                        'intent_url' => $androidUpiIntentUrl . "#Intent;scheme=upi;package=" . "net.one97.paytm" . ";end;"
                                         'intent_url' => "$androidIntent#Intent;" . "scheme=upi;" . "package=net.one97.paytm;" . "end"
                                     ],
                                     [
                                         'name' => 'GPay',
-                                        'icon' => 'https://media.craftyartapp.com/icons/gpay.png',
+                                        'icon' => '',
 //                                        'intent_url' => "gpay://" . $intentUrl
 //                                        'intent_url' => $androidUpiIntentUrl . "#Intent;scheme=upi;package=" . "com.google.android.apps.nbu.paisa.user" . ";end;"
                                         'intent_url' => "$androidIntent#Intent;" . "scheme=upi;" . "package=com.google.android.apps.nbu.paisa.user;" . "end",
                                     ],
                                     [
                                         'name' => 'Any',
-                                        'icon' => 'https://media.craftyartapp.com/icons/upi.png',
+                                        'icon' => '',
                                         'intent_url' => $intentUrl,
                                     ]
                                 ]
@@ -729,19 +728,19 @@ class PhonePeGateway extends ApiController
                 ];
 
 
-                // gpay://upi/mandate?mn=Autopay&ver=01&rev=Y&purpose=14&validityend=26082056&QRts=2026-08-26T15:43:38.615669242+05:30&QRexpire=2026-08-26T15:57:28.615669242+05:30&txnType=CREATE&am=999.00&validitystart=26082026&orgId=180001&mode=04&pa=M22EOXLUSO1LA@ybl&cu=INR&amrule=MAX&fam=99.00&mc=5817&qrMedium=00&recur=ASPRESENTED&mg=ONLINE&share=Y&block=N&tr=OM2608261543385418045447W&pn=craftyartapp.com&utm_campaign=B2B_PG&utm_medium=M22EOXLUSO1LA&utm_source=OM2608261543385418045447W
+                // UPI mandate intent format
             } else {
                 $phonePeRequest = StandardCheckoutPayRequestBuilder::builder()
-                    ->merchantOrderId($craftyId)
+                    ->merchantOrderId($refId)
                     ->amount($amount * 100)
-                    ->redirectUrl('https://craftyartapp.com')
+                    ->redirectUrl(config('app.url', url('/')))
                     ->message("Phone Pe Payment Integration")
-                    ->udf1($craftyId)
+                    ->udf1($refId)
                     ->build();
                 $response = $phonePePaymentsClient->pay($phonePeRequest);
-                $response->transactionId = $craftyId;
+                $response->transactionId = $refId;
 
-                return ['id' => $craftyId, 'data' => $response];
+                return ['id' => $refId, 'data' => $response];
             }
         } catch (Exception $e) {
             return $e->getMessage();

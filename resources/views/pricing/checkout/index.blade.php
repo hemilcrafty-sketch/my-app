@@ -345,7 +345,7 @@
                 expiryTimer = setInterval(updateTimer, 1000);
             }
 
-            const orderId = orderRes.data.order_id || orderRes.data.transactionId || orderRes.crafty_id;
+            const orderId = orderRes.data.order_id || orderRes.data.transactionId || orderRes.ref_id;
             let pollInFlight = false;
             let handledTerminal = false;
 

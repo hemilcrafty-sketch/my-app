@@ -8,7 +8,6 @@ use App\Models\Pricing\OfferPackage;
 use App\Models\Pricing\SubPlan;
 use App\Models\Revenue\AutoPayTransaction;
 use App\Models\Revenue\UserSubscriptions;
-use App\Models\Subscription;
 use App\Models\UserData;
 use App\Services\PaymentGateway;
 use Carbon\Carbon;
@@ -26,13 +25,13 @@ class NewRazorpayGateway
     public static function createRazorpayOrder(
         PaymentGateway                         $paymentGateway,
         UserData                               $user_data,
-                                               $craftyId,
+                                               $refId,
                                                $amount,
                                                $currency,
                                                $razorpayCusId,
                                                $description,
                                                $userAddOns,
-        Subscription|OfferPackage|SubPlan|null $planData,
+        OfferPackage|SubPlan|null $planData,
                                                $nextMandateAmount = 0,
     ): array|string
     {
@@ -53,7 +52,7 @@ class NewRazorpayGateway
             if (!empty($nextMandateAmount)) {
                 $maxAmount = $nextMandateAmount;
             } else {
-                if ($planData && !($planData instanceof Subscription)) {
+                if ($planData) {
                     $maxAmount = $planData->amount;
                 }
             }
@@ -72,7 +71,7 @@ class NewRazorpayGateway
                     'max_amount' => $maxAmount * 100,
                     'expire_at' => $expireAt,
                 ],
-                'notes' => ['craftyId' => $craftyId],
+                'notes' => ['refId' => $refId],
             ]);
 
             $orderId = $datas['id'];
@@ -84,7 +83,7 @@ class NewRazorpayGateway
             $payment_data['customer_id'] = $razorpayCusId;
             $payment_data['order_id'] = $datas['id'];
             $payment_data['remember_customer'] = True;
-            $payment_data['notes'] = ['craftyId' => $craftyId];
+            $payment_data['notes'] = ['refId' => $refId];
             $payment_data['recurring'] = '1';
             $payment_data['method'] = [ // Add this to restrict to UPI
                 'upi' => true,
@@ -189,14 +188,14 @@ class NewRazorpayGateway
                 );
             }
 
-            $craftyId = Order::generateCraftyId();
+            $refId = Order::generateRefId();
 
             $amount = $userSubData->amount;
 
             $order = $razorpay->order->create([
                 'amount' => $amount * 100,
                 'currency' => $refOrder->currency,
-                'notes' => ['craftyId' => $craftyId],
+                'notes' => ['refId' => $refId],
             ]);
 
             $order = $order->toArray();
@@ -206,7 +205,7 @@ class NewRazorpayGateway
                 'emp_id' => $refOrder->emp_id,
                 'user_id' => $refOrder->user_id,
                 'plan_id' => $refOrder->plan_id,
-                'crafty_id' => $craftyId,
+                'ref_id' => $refId,
                 'contact_no' => $refOrder->contact_no,
                 'order_id' => $orderId,
                 'subscription_id' => $userSubData->gateway_subscription_id,
@@ -260,7 +259,7 @@ class NewRazorpayGateway
                 'token' => $token_id,
                 'recurring' => '1',
                 'description' => 'Creating recurring payment for Subscription',
-                'notes' => array('craftyId' => $craftyId)
+                'notes' => array('refId' => $refId)
             );
 
             $client = new Client();

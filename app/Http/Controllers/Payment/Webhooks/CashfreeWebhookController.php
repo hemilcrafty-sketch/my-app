@@ -116,7 +116,7 @@ class CashfreeWebhookController extends ApiController
 
         $order = null;
         if ($orderId) {
-            $order = Order::where('crafty_id', $orderId)
+            $order = Order::where('ref_id', $orderId)
                 ->orWhere('order_id', $orderId)
                 ->first();
         }
@@ -151,7 +151,7 @@ class CashfreeWebhookController extends ApiController
         $orderId = $orderData['order_id'] ?? null;
         if (!$orderId) return;
 
-        $order = Order::where('crafty_id', $orderId)
+        $order = Order::where('ref_id', $orderId)
             ->orWhere('order_id', $orderId)
             ->first();
 
@@ -309,7 +309,7 @@ class CashfreeWebhookController extends ApiController
 
         PaymentPurchaseService::enterTransData(
             request: $request,
-            transaction_id: $order->crafty_id,
+            transaction_id: $order->ref_id,
             method: 'cashfree',
             currency_code: $payload['payment_currency'] ?? 'INR',
             isManual: 0
@@ -381,14 +381,14 @@ class CashfreeWebhookController extends ApiController
         $subscription = $payload['subscription_details'] ?? [];
         $paymentType = strtoupper($payload['payment_type'] ?? '');
 
-        $craftyId = match ($paymentType) {
-            'AUTH' => $subscription['subscription_tags']['crafty_id'] ?? null,
+        $refId = match ($paymentType) {
+            'AUTH' => $subscription['subscription_tags']['ref_id'] ?? null,
             'CHARGE' => $payload['payment_id'] ?? null,
             default => null,
         };
 
-        return $craftyId
-            ? Order::where('crafty_id', $craftyId)->first()
+        return $refId
+            ? Order::where('ref_id', $refId)->first()
             : null;
     }
 }
