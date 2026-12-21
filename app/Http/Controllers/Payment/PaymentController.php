@@ -819,6 +819,12 @@ class PaymentController extends ApiController
 
     function webhook(Request $request): array|string
     {
+        Log::info('payment.webhook.incoming', [
+            'url' => $request->fullUrl(),
+            'method' => $request->method(),
+            'ip' => $request->ip(),
+            'payload' => $request->all(),
+        ]);
 
         try {
             $method = $request->get('method');

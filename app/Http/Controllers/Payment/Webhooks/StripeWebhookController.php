@@ -18,6 +18,7 @@ use App\Services\PaymentGateway;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Stripe\Charge;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\Invoice;
@@ -37,6 +38,13 @@ class StripeWebhookController extends ApiController
 
         $payload = $request->getContent();
         $sig_header = $request->header('Stripe-Signature');
+
+        Log::info('stripe.webhook.incoming', [
+            'url' => $request->fullUrl(),
+            'method' => $request->method(),
+            'ip' => $request->ip(),
+            'payload' => json_decode($payload, true) ?? $payload,
+        ]);
 
         try {
             $event = Webhook::constructEvent($payload, $sig_header, $endpoint_secret);

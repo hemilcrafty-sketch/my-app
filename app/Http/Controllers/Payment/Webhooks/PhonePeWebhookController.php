@@ -14,6 +14,7 @@ use App\Services\Payment\PaymentPurchaseService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PhonePeWebhookController extends ApiController
 {
@@ -24,6 +25,14 @@ class PhonePeWebhookController extends ApiController
             $rawBody = $request->getContent();
 
             $data = json_decode($rawBody, true);
+
+            Log::info('phonepe.webhook.incoming', [
+                'url' => $request->fullUrl(),
+                'method' => $request->method(),
+                'ip' => $request->ip(),
+                'event' => $data['event'] ?? null,
+                'payload' => $data ?? $rawBody,
+            ]);
 
             if (!isset($data['event'])) return response()->json(['success' => false]);
 

@@ -28,6 +28,13 @@ class CashfreeWebhookController extends ApiController
         $signature  = $request->header('x-webhook-signature', '');
         $timestamp  = $request->header('x-webhook-timestamp', '');
 
+        Log::info('cashfree.webhook.incoming', [
+            'url' => $request->fullUrl(),
+            'method' => $request->method(),
+            'ip' => $request->ip(),
+            'payload' => json_decode($rawPayload, true) ?? $rawPayload,
+        ]);
+
 
         $gateway = PaymentGateway::initByGateway('cashfree', null);
         if (!$gateway) {

@@ -23,6 +23,14 @@ class RazorpayWebhookController extends ApiController
 {
     public function handleWebhook(Request $request): JsonResponse
     {
+        Log::info('razorpay.webhook.incoming', [
+            'url' => $request->fullUrl(),
+            'method' => $request->method(),
+            'ip' => $request->ip(),
+            'event' => $request->event ?? null,
+            'payload' => $request->all(),
+        ]);
+
         $webhookSecret = "yaNDXu6SqjfuQo6cqi9EmMaTudF6hWT9";
 
         $signature = $request->header('X-Razorpay-Signature') ?? "";
