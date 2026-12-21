@@ -25,6 +25,17 @@
                 <span class="status-live-dot"></span>
                 Sandbox Ready
             </span>
+            @auth
+                <span class="d-none d-md-inline text-muted" style="font-size: 13px;">
+                    <i class="fas fa-user-circle me-1"></i>{{ Auth::user()->email }}
+                </span>
+                <form method="POST" action="{{ route('logout') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-sign-out-alt me-1"></i>Logout
+                    </button>
+                </form>
+            @endauth
         </div>
     </div>
 <div class="left-side-bar">
