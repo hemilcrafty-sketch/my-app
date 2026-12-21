@@ -23,17 +23,16 @@ class PaymentPricingService
     public static function getPaymentDetails(
         Request  $request,
         UserData $user_data,
-                 $ipData,
-                 $assetDetails,
-                 $code,
-                 $offerApplied,
-                 $url,
-                 $seats,
-                 $from,
-                 $uid,
-                 $fromAllowedIp = false,
-    ): array
-    {
+        $ipData,
+        $assetDetails,
+        $code,
+        $offerApplied,
+        $url,
+        $seats,
+        $from,
+        $uid,
+        $fromAllowedIp = false,
+    ): array {
         $validity = 0;
         $subId = null;
         $isMeta = false;
@@ -52,7 +51,10 @@ class PaymentPricingService
 
         if ($tempAssetData && is_array($tempAssetData)) {
             $assetDatas = self::getAssetData($tempAssetData, $currency, $uid, $offerApplied, $cheapRate);
-            if (!$assetDatas['success']) return ApiController::sendFailed(request: $request, msg: $assetDatas['message'], showDecoded: true);
+            if (!$assetDatas['success']) {
+                $errData = !empty($assetDatas['is_already_purchased']) ? ['is_already_purchased' => true] : [];
+                return ApiController::sendFailed(request: $request, msg: $assetDatas['message'], datas: $errData, showDecoded: true);
+            }
 
             $payMode = $assetDatas['payMode'];
             $description = 'Premium Templates';
@@ -194,39 +196,48 @@ class PaymentPricingService
         $payMode = null;
         $amount = 0;
         $paymentDatas = [];
+        $alreadyPurchasedCount = 0;
         /** @var array $assetDetail */
         foreach ($assetDetails as $assetDetail) {
             if (($assetDetail['type'] ?? null) == 0 || ($assetDetail['type'] ?? null) === '0') { // 0 = template
                 if (($assetDetail['id'] ?? '') != 'draft') {
-                    if (!PurchaseHistory::where('user_id', $uid)->where('product_id', $assetDetail['id'])->wherePaymentStatus(1)->exists()) {
-                        $template = Template::where('string_id', $assetDetail['id'])->where('status', 1)->first();
-                        $inrVal = $template ? (float) $template->amount : (float) ($assetDetail['inrVal'] ?? $assetDetail['inr_val'] ?? $assetDetail['amount'] ?? 0);
-                        $usdVal = $template ? (float) $template->amount : (float) ($assetDetail['usdVal'] ?? $assetDetail['usd_val'] ?? $assetDetail['amount'] ?? 0);
+                    $alreadyPurchased = PurchaseHistory::where('user_id', $uid)
+                        ->where('product_id', $assetDetail['id'])
+                        ->whereIn('payment_status', [1, '1', 'paid'])
+                        ->exists();
 
-                        if ($inrVal <= 0 && $usdVal <= 0) {
-                            $response['success'] = false;
-                            $response['message'] = 'Template not found';
-                            return $response;
-                        }
-
-                        if ($offerApplied) {
-                            $inrVal = round($inrVal - ($inrVal * PaymentController::$FREE_TEMPLATE_DISCOUNT / 100));
-                            $usdVal = round($usdVal - ($usdVal * PaymentController::$FREE_TEMPLATE_DISCOUNT / 100), 2);
-                        }
-
-                        $pyt = [
-                            'id' => $assetDetail['id'],
-                            'type' => 0,
-                            'inrVal' => $isCheapRateUser ? 1 : $inrVal,
-                            'usdVal' => $isCheapRateUser ? 1 : $usdVal,
-                        ];
-                        $pyt['inrAmount'] = '₹' . $pyt['inrVal'];
-                        $pyt['usdAmount'] = '$' . $pyt['usdVal'];
-
-                        $paymentDatas[] = $pyt;
-                        $amount += strtoupper($currency) == 'INR' ? $pyt['inrVal'] : $pyt['usdVal'];
-                        if (is_null($payMode)) $payMode = "template";
+                    if ($alreadyPurchased) {
+                        $alreadyPurchasedCount++;
+                        continue;
                     }
+
+                    $template = Template::where('string_id', $assetDetail['id'])->where('status', 1)->first();
+                    $inrVal = $template ? (float) $template->amount : (float) ($assetDetail['inrVal'] ?? $assetDetail['inr_val'] ?? $assetDetail['amount'] ?? 0);
+                    $usdVal = $template ? (float) $template->amount : (float) ($assetDetail['usdVal'] ?? $assetDetail['usd_val'] ?? $assetDetail['amount'] ?? 0);
+
+                    if ($inrVal <= 0 && $usdVal <= 0) {
+                        $response['success'] = false;
+                        $response['message'] = 'Template not found';
+                        return $response;
+                    }
+
+                    if ($offerApplied) {
+                        $inrVal = round($inrVal - ($inrVal * PaymentController::$FREE_TEMPLATE_DISCOUNT / 100));
+                        $usdVal = round($usdVal - ($usdVal * PaymentController::$FREE_TEMPLATE_DISCOUNT / 100), 2);
+                    }
+
+                    $pyt = [
+                        'id' => $assetDetail['id'],
+                        'type' => 0,
+                        'inrVal' => $isCheapRateUser ? 1 : $inrVal,
+                        'usdVal' => $isCheapRateUser ? 1 : $usdVal,
+                    ];
+                    $pyt['inrAmount'] = '₹' . $pyt['inrVal'];
+                    $pyt['usdAmount'] = '$' . $pyt['usdVal'];
+
+                    $paymentDatas[] = $pyt;
+                    $amount += strtoupper($currency) == 'INR' ? $pyt['inrVal'] : $pyt['usdVal'];
+                    if (is_null($payMode)) $payMode = "template";
                 }
             } else {
                 $response['success'] = false;
@@ -237,7 +248,12 @@ class PaymentPricingService
 
         if ($amount <= 0 || is_null($payMode)) {
             $response['success'] = false;
-            $response['message'] = 'Invalid amount';
+            if ($alreadyPurchasedCount > 0) {
+                $response['message'] = 'You have already purchased this template.';
+                $response['is_already_purchased'] = true;
+            } else {
+                $response['message'] = 'Invalid amount';
+            }
         } else {
             $response['success'] = true;
             $response['message'] = $amount;
