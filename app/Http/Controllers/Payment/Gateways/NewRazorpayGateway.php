@@ -42,7 +42,6 @@ class NewRazorpayGateway
             /** @var Api $razorpay */
             $razorpay = $paymentGateway->client;
             $credentials = $paymentGateway->credentials;
-
             $subscriptionId = UserSubscriptions::generateSubId();
 
             foreach ($userAddOns as $userAddOn) {

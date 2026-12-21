@@ -112,7 +112,6 @@ $subData = [
                 if (!empty($addons)) $subData['addons'] = $addons;
                 
                 $subData['customer_id'] = $razorpayCusId;
-                dd($subData);
                 $datas = $razorpay->subscription->create($subData);
                 $subscriptionId = $datas['id'];
                 $subscriptionType = SubscriptionType::STANDARD->value;
